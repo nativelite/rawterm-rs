@@ -96,6 +96,17 @@ fn fixtures() -> Vec<(&'static [u8], Vec<Event>)> {
     ]
 }
 
+/// `size()` needs no `Terminal` and works off the main thread: a real size when
+/// stdout is a terminal, a clean error when it is redirected, never a panic.
+#[test]
+fn size_is_queryable_from_any_thread_without_raw_mode() {
+    let got = std::thread::spawn(rawterm::size).join().expect("no panic");
+    match got {
+        Ok((rows, cols)) => assert!(rows > 0 && cols > 0, "{rows}x{cols}"),
+        Err(e) => assert!(!e.to_string().is_empty()),
+    }
+}
+
 #[test]
 fn fixtures_one_shot() {
     for (input, expected) in fixtures() {

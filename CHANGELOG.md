@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`rawterm::size()`**: the terminal size as `(rows, cols)` with no `Terminal`
+  and no raw mode, callable from any thread. Motivation, measured in atrium: on
+  Windows `GetConsoleScreenBufferInfo` did not return for 63 s while the
+  terminal wasn't reading the program's output, so a host polling the size on
+  its main thread froze with it; it can now poll on a thread of its own.
+  `Terminal::size` shares the implementation.
+
 ## [0.2.1] - 2026-08-30
 
 ### Changed

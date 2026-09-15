@@ -177,24 +177,7 @@ impl Sys {
     }
 
     pub fn size(&self) -> io::Result<(u16, u16)> {
-        let mut info = ScreenBufferInfo {
-            size: Coord { x: 0, y: 0 },
-            cursor: Coord { x: 0, y: 0 },
-            attributes: 0,
-            window: SmallRect {
-                left: 0,
-                top: 0,
-                right: 0,
-                bottom: 0,
-            },
-            max_window: Coord { x: 0, y: 0 },
-        };
-        if unsafe { GetConsoleScreenBufferInfo(self.stdout, &mut info) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let rows = (info.window.bottom - info.window.top + 1).max(0) as u16;
-        let cols = (info.window.right - info.window.left + 1).max(0) as u16;
-        Ok((rows, cols))
+        size_of(self.stdout)
     }
 
     /// Read whatever input is available within `timeout`, as bytes. Key
@@ -284,6 +267,33 @@ fn flush_units(units: &mut Vec<u16>, out: &mut Vec<u8>, pending: &mut Option<u16
         let mut b = [0u8; 4];
         out.extend_from_slice(ch.encode_utf8(&mut b).as_bytes());
     }
+}
+
+/// The size of this process's console, without raw mode or a [`Sys`].
+pub fn stdout_size() -> io::Result<(u16, u16)> {
+    size_of(std_handle(STD_OUTPUT_HANDLE)?)
+}
+
+/// The visible window of the console screen buffer behind `stdout`.
+fn size_of(stdout: Handle) -> io::Result<(u16, u16)> {
+    let mut info = ScreenBufferInfo {
+        size: Coord { x: 0, y: 0 },
+        cursor: Coord { x: 0, y: 0 },
+        attributes: 0,
+        window: SmallRect {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        },
+        max_window: Coord { x: 0, y: 0 },
+    };
+    if unsafe { GetConsoleScreenBufferInfo(stdout, &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let rows = (info.window.bottom - info.window.top + 1).max(0) as u16;
+    let cols = (info.window.right - info.window.left + 1).max(0) as u16;
+    Ok((rows, cols))
 }
 
 fn std_handle(which: u32) -> io::Result<Handle> {

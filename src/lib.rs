@@ -36,6 +36,17 @@ mod sys;
 
 pub use decode::Decoder;
 
+/// The size of the process's terminal as `(rows, cols)`, with no [`Terminal`]
+/// and no raw mode: callable from any thread.
+///
+/// This exists for a host that must not stall on the query. On Windows the
+/// size comes from the console host, which answers nothing while it is blocked
+/// delivering output nobody reads; a program that polls the size on its main
+/// thread freezes with it. Poll this on a thread of its own instead.
+pub fn size() -> io::Result<(u16, u16)> {
+    sys::stdout_size()
+}
+
 use std::collections::VecDeque;
 use std::io;
 use std::time::{Duration, Instant};

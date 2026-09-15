@@ -126,6 +126,20 @@ pub struct Sys {
     saved: Termios,
 }
 
+/// The size of the terminal on stdout, without raw mode or a [`Sys`].
+pub fn stdout_size() -> io::Result<(u16, u16)> {
+    let mut ws = WinSize {
+        ws_row: 0,
+        ws_col: 0,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    if unsafe { ioctl(STDOUT_FD, TIOCGWINSZ, &mut ws as *mut WinSize) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((ws.ws_row, ws.ws_col))
+}
+
 impl Sys {
     pub fn enter() -> io::Result<Sys> {
         if unsafe { isatty(STDIN_FD) } == 0 {
@@ -175,16 +189,7 @@ impl Sys {
     }
 
     pub fn size(&self) -> io::Result<(u16, u16)> {
-        let mut ws = WinSize {
-            ws_row: 0,
-            ws_col: 0,
-            ws_xpixel: 0,
-            ws_ypixel: 0,
-        };
-        if unsafe { ioctl(STDOUT_FD, TIOCGWINSZ, &mut ws as *mut WinSize) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok((ws.ws_row, ws.ws_col))
+        stdout_size()
     }
 
     /// Read whatever input is available within `timeout`. Empty result

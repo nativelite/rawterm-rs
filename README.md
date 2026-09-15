@@ -61,6 +61,11 @@ Per platform, in our own FFI:
 Resizes are detected by polling the size at a short interval while waiting
 for input; no SIGWINCH handler, so the crate installs nothing global.
 
+`rawterm::size()` answers the same question without a `Terminal`, from any
+thread. On Windows the console host answers no call while it is blocked
+delivering output nobody reads, so a program that must not stall polls the
+size on a thread of its own with this.
+
 ## Mouse
 
 Raw mode captures mouse input and surfaces it as **SGR mouse escape sequences**
