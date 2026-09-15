@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-09-15
+
 ### Added
 - **`Terminal::input()` → `Input`**, a raw input reader (`Send`) for a thread of
   its own, reading exactly what `read_bytes` would. A host that waits on keys and
