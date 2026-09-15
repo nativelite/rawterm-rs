@@ -154,6 +154,19 @@ pub struct Terminal {
     last_size: (u16, u16),
 }
 
+/// A raw input reader split off a [`Terminal`]; see [`Terminal::input`].
+pub struct Input {
+    sys: sys::Input,
+}
+
+impl Input {
+    /// Read whatever raw input bytes arrive within `timeout`, undecoded, as
+    /// [`Terminal::read_bytes`] does. Empty means the wait timed out.
+    pub fn read_bytes(&mut self, timeout: Duration) -> io::Result<Vec<u8>> {
+        self.sys.read_timeout(timeout)
+    }
+}
+
 /// How long to wait for the continuation of a lone `ESC` byte before
 /// reporting it as the Esc key.
 const ESC_GRACE: Duration = Duration::from_millis(15);
@@ -199,6 +212,21 @@ impl Terminal {
     /// same terminal; whichever call runs consumes the bytes.
     pub fn read_bytes(&mut self, timeout: Duration) -> io::Result<Vec<u8>> {
         self.sys.read_timeout(timeout)
+    }
+
+    /// A second reader of this terminal's raw input, for a thread of its own.
+    ///
+    /// For a host that must wait on keys and on other sources at once (a
+    /// multiplexer waiting on its panes too): read keys with this on one thread
+    /// and hand them over, while the `Terminal` stays where it is for the size,
+    /// mouse mode and the restore on drop. It reads exactly what
+    /// [`read_bytes`](Terminal::read_bytes) would. Use one or the other: two
+    /// readers would split the input between them. Raw mode lasts as long as
+    /// the `Terminal`, not the `Input`.
+    pub fn input(&self) -> Input {
+        Input {
+            sys: self.sys.input(),
+        }
     }
 
     /// Wait up to `timeout` (forever if `None`) for the next event. Returns

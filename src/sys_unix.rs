@@ -195,6 +195,21 @@ impl Sys {
     /// Read whatever input is available within `timeout`. Empty result
     /// means the wait timed out.
     pub fn read_timeout(&mut self, timeout: Duration) -> io::Result<Vec<u8>> {
+        Input.read_timeout(timeout)
+    }
+
+    /// A second input reader over the same terminal, for a thread of its own.
+    pub fn input(&self) -> Input {
+        Input
+    }
+}
+
+/// A stdin reader. Stateless on unix: the bytes are the input.
+pub struct Input;
+
+impl Input {
+    /// See [`Sys::read_timeout`].
+    pub fn read_timeout(&mut self, timeout: Duration) -> io::Result<Vec<u8>> {
         let millis = timeout.as_millis().min(i32::MAX as u128) as i32;
         let mut fds = PollFd {
             fd: STDIN_FD,

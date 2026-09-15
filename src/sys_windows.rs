@@ -125,11 +125,8 @@ pub struct Sys {
     stdout: Handle,
     saved_in: u32,
     saved_out: u32,
-    /// A high surrogate held until its low half arrives in the next read.
-    pending_surrogate: Option<u16>,
-    /// Previous console mouse-button bitmask, so a press vs. release can be
-    /// derived from the state transition between consecutive mouse records.
-    prev_buttons: u32,
+    /// This terminal's own input reader (`read_timeout`).
+    input: Input,
 }
 
 impl Sys {
@@ -155,8 +152,11 @@ impl Sys {
             stdout,
             saved_in,
             saved_out,
-            pending_surrogate: None,
-            prev_buttons: 0,
+            input: Input {
+                stdin,
+                pending_surrogate: None,
+                prev_buttons: 0,
+            },
         })
     }
 
@@ -186,6 +186,37 @@ impl Sys {
     /// order. Empty result means the wait timed out (or only events we do
     /// not surface (focus, buffer-size, plain mouse motion) arrived; they
     /// are consumed so they can never wedge the wait loop).
+    pub fn read_timeout(&mut self, timeout: Duration) -> io::Result<Vec<u8>> {
+        self.input.read_timeout(timeout)
+    }
+
+    /// A second input reader over the same console, for a thread of its own.
+    pub fn input(&self) -> Input {
+        Input {
+            stdin: self.stdin,
+            pending_surrogate: None,
+            prev_buttons: 0,
+        }
+    }
+}
+
+/// Console input decoding state: the raw read, shared by [`Sys`] and a
+/// standalone [`Input`] on another thread.
+pub struct Input {
+    stdin: Handle,
+    /// A high surrogate held until its low half arrives in the next read.
+    pending_surrogate: Option<u16>,
+    /// Previous console mouse-button bitmask, so a press vs. release can be
+    /// derived from the state transition between consecutive mouse records.
+    prev_buttons: u32,
+}
+
+// The console input handle is process-wide and never closed by `Input`; the
+// decoding state is owned.
+unsafe impl Send for Input {}
+
+impl Input {
+    /// See [`Sys::read_timeout`].
     pub fn read_timeout(&mut self, timeout: Duration) -> io::Result<Vec<u8>> {
         let millis = timeout.as_millis().min(u32::MAX as u128) as u32;
         if unsafe { WaitForSingleObject(self.stdin, millis) } != WAIT_OBJECT_0 {

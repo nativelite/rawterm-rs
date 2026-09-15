@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`Terminal::input()` → `Input`**, a raw input reader (`Send`) for a thread of
+  its own, reading exactly what `read_bytes` would. A host that waits on keys and
+  on other sources at once (a multiplexer and its panes) can't block in
+  `read_bytes` on its main thread without delaying everything else. The Windows
+  decoding state (held surrogate, mouse buttons) moved into `Input`; `Terminal`
+  keeps one for `read_bytes`.
 - **`rawterm::size()`**: the terminal size as `(rows, cols)` with no `Terminal`
   and no raw mode, callable from any thread. Motivation, measured in atrium: on
   Windows `GetConsoleScreenBufferInfo` did not return for 63 s while the

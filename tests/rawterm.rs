@@ -96,6 +96,14 @@ fn fixtures() -> Vec<(&'static [u8], Vec<Event>)> {
     ]
 }
 
+/// An `Input` exists to be moved onto a thread of its own. (Reading it needs a
+/// real console; atrium's end-to-end tests drive one through a pty.)
+#[test]
+fn an_input_reader_can_move_to_another_thread() {
+    fn assert_send<T: Send + 'static>() {}
+    assert_send::<rawterm::Input>();
+}
+
 /// `size()` needs no `Terminal` and works off the main thread: a real size when
 /// stdout is a terminal, a clean error when it is redirected, never a panic.
 #[test]
