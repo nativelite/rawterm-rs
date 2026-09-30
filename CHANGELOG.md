@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Windows: a bare line feed stays a line feed in raw mode**
+  (`DISABLE_NEWLINE_AUTO_RETURN`, as clearing `OPOST` does on Unix). The console
+  turned every LF into CR LF, so output that moves down a row with LF, as the
+  console host drawing a pane under ConPTY does, landed in column 0; cells then
+  skipped as unchanged kept stale text (atrium hosting Claude Code, in foldwave
+  and in any terminal). A console that refuses the flag gets the old mode.
+
 ## [0.2.2] - 2026-09-15
 
 ### Added

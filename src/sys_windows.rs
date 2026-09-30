@@ -117,6 +117,9 @@ const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
 
 const ENABLE_PROCESSED_OUTPUT: u32 = 0x0001;
 const ENABLE_VIRTUAL_TERMINAL_PROCESSING: u32 = 0x0004;
+/// A bare line feed moves down only, not also to column 0 (learn.microsoft.com,
+/// SetConsoleMode).
+const DISABLE_NEWLINE_AUTO_RETURN: u32 = 0x0008;
 
 const WAIT_OBJECT_0: u32 = 0;
 
@@ -141,9 +144,12 @@ impl Sys {
         // [`Sys::set_mouse`]: a host turns it on only when it actually consumes
         // clicks (e.g. atrium's click-to-focus), where the trade-off is worth it.
         let raw_in = input_mode(saved_in, false);
-        let raw_out = saved_out | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
         set_mode(stdin, raw_in)?;
-        if let Err(e) = set_mode(stdout, raw_out) {
+        // A console that refuses the line-feed flag (older hosts) still gets
+        // the rest.
+        let set_out = set_mode(stdout, output_mode(saved_out, true))
+            .or_else(|_| set_mode(stdout, output_mode(saved_out, false)));
+        if let Err(e) = set_out {
             let _ = set_mode(stdin, saved_in); // never leave it half-configured
             return Err(e);
         }
@@ -356,6 +362,21 @@ fn set_mode(h: Handle, mode: u32) -> io::Result<()> {
     Ok(())
 }
 
+/// The raw output mode from the console's own: VT sequences processed, and
+/// (with `bare_lf`) a bare line feed kept a line feed, as clearing `OPOST`
+/// does on Unix. Without it the console turns every LF into CR LF, so a
+/// program that moves down a row with LF (the console host drawing a pane
+/// under ConPTY does) lands in column 0, and cells it then skips as
+/// unchanged keep stale text.
+fn output_mode(saved: u32, bare_lf: bool) -> u32 {
+    let mode = saved | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+    if bare_lf {
+        mode | DISABLE_NEWLINE_AUTO_RETURN
+    } else {
+        mode
+    }
+}
+
 /// The raw input console mode derived from the `saved` mode, with mouse capture
 /// on or off. Common to `enter` and [`Sys::set_mouse`] so the two can never
 /// drift. `ENABLE_EXTENDED_FLAGS` must accompany any quick-edit change for the
@@ -372,5 +393,27 @@ fn input_mode(saved: u32, mouse: bool) -> u32 {
         base | ENABLE_MOUSE_INPUT
     } else {
         base | ENABLE_QUICK_EDIT_MODE
+    }
+}
+
+#[cfg(test)]
+mod mode_tests {
+    use super::*;
+
+    #[test]
+    fn raw_output_keeps_a_bare_line_feed_a_line_feed() {
+        let saved = 0x0001 | 0x0002; // processed, wrap at end of line
+        let m = output_mode(saved, true);
+        assert_eq!(m & DISABLE_NEWLINE_AUTO_RETURN, DISABLE_NEWLINE_AUTO_RETURN);
+        assert_eq!(
+            m & ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+            ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        );
+        assert_eq!(m & 0x0002, 0x0002, "the console's own bits kept");
+        assert_eq!(
+            output_mode(saved, false) & DISABLE_NEWLINE_AUTO_RETURN,
+            0,
+            "the fallback for a console that refuses it"
+        );
     }
 }
