@@ -7,6 +7,7 @@
 //! live in the `plat` module. Linux is CI-verified; macOS carries the
 //! standard BSD values but is not yet exercised by CI.
 
+use std::ffi::c_void;
 use std::io;
 use std::time::Duration;
 
@@ -108,7 +109,7 @@ const STDOUT_FD: i32 = 1;
 extern "C" {
     fn tcgetattr(fd: i32, termios: *mut Termios) -> i32;
     fn tcsetattr(fd: i32, action: i32, termios: *const Termios) -> i32;
-    fn read(fd: i32, buf: *mut u8, count: usize) -> isize;
+    fn read(fd: i32, buf: *mut c_void, count: usize) -> isize;
     fn poll(fds: *mut PollFd, nfds: Nfds, timeout_ms: i32) -> i32;
     fn ioctl(fd: i32, request: u64, ...) -> i32;
     fn isatty(fd: i32) -> i32;
@@ -228,7 +229,7 @@ impl Input {
             return Ok(Vec::new());
         }
         let mut buf = [0u8; 1024];
-        let got = unsafe { read(STDIN_FD, buf.as_mut_ptr(), buf.len()) };
+        let got = unsafe { read(STDIN_FD, buf.as_mut_ptr().cast::<c_void>(), buf.len()) };
         if got < 0 {
             return Err(io::Error::last_os_error());
         }
