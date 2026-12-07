@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Unix: builds on Rust 1.100.** `open`, `read` and `write` are declared as C
+  declares them (`c_char`/`c_void` pointers, a variadic `open`); Rust 1.100
+  refuses a fixed-arity `open` (`invalid_runtime_symbol_definitions`). A
+  path-dependency build failed; crates.io installs passed only because cargo
+  caps dependency lints. No behaviour change.
 - **Windows: a bare line feed stays a line feed in raw mode**
   (`DISABLE_NEWLINE_AUTO_RETURN`, as clearing `OPOST` does on Unix). The console
   turned every LF into CR LF, so output that moves down a row with LF, as the
